@@ -13,6 +13,9 @@ import {
 import NoteCard from '../components/NoteCard';
 import { subscribeNotes, deleteNote } from '../services/firestoreService';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { getAuth } from '@react-native-firebase/auth';
+import { logout } from '../services/authService';
+import { unsubscribeUser } from '../services/messagingService';
 
 export default function NotesScreen({ navigation }) {
   const [notes, setNotes] = useState([]);
@@ -47,28 +50,55 @@ export default function NotesScreen({ navigation }) {
   });
 
   const handleDelete = (id, title) => {
-    Alert.alert('Delete Note', `Are you sure you want to delete "${title || 'this note'}"?`, [
+    Alert.alert(
+      'Delete Note',
+      `Are you sure you want to delete "${title || 'this note'}"?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteNote(id);
+            } catch (error) {
+              Alert.alert('Error', 'Could not delete note.');
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  const handleLogout = () => {
+    Alert.alert('Logout', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Delete',
-        style: 'destructive',
+        text: 'Logout',
         onPress: async () => {
-          try {
-            await deleteNote(id);
-          } catch (error) {
-            Alert.alert('Error', 'Could not delete note.');
-          }
+          const uid = getAuth().currentUser?.uid;
+          if (uid) await unsubscribeUser(uid);
+          await logout();
         },
       },
     ]);
   };
 
+  const upcoming = notes
+    .filter(
+      n =>
+        n.reminderTime &&
+        !n.reminderSent &&
+        n.reminderTime.toMillis() > Date.now(),
+    )
+    .sort((a, b) => a.reminderTime.toMillis() - b.reminderTime.toMillis());
+
   return (
     <SafeAreaView style={{ flex: 1 }}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity>
-            <Text style={styles.headerIcon}>☰</Text>
+          <TouchableOpacity onPress={handleLogout}>
+            <Text style={styles.logoutText}>Log out</Text>
           </TouchableOpacity>
 
           <Text style={styles.headerTitle}>Recent Notes</Text>
@@ -77,7 +107,6 @@ export default function NotesScreen({ navigation }) {
             <Text style={styles.headerIcon}>⌕</Text>
           </TouchableOpacity>
         </View>
-
         {searchVisible && (
           <TextInput
             style={styles.searchInput}
@@ -87,7 +116,6 @@ export default function NotesScreen({ navigation }) {
             autoFocus
           />
         )}
-
         {loading ? (
           <ActivityIndicator size="large" color="#E95464" style={{ flex: 1 }} />
         ) : (
@@ -97,6 +125,25 @@ export default function NotesScreen({ navigation }) {
             numColumns={2}
             columnWrapperStyle={styles.row}
             contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              upcoming.length > 0 && !searchVisible ? (
+                <View style={styles.upcomingBox}>
+                  <Text style={styles.upcomingTitle}>Upcoming reminders</Text>
+                  {upcoming.slice(0, 3).map(n => (
+                    <TouchableOpacity
+                      key={n.id}
+                      onPress={() =>
+                        navigation.navigate('EditNote', { note: n })
+                      }
+                    >
+                      <Text style={styles.upcomingItem}>
+                        ⏰ {n.reminderTime.toDate().toLocaleString()} – {n.title}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null
+            }
             renderItem={({ item, index }) => (
               <NoteCard
                 note={item}
@@ -112,7 +159,6 @@ export default function NotesScreen({ navigation }) {
             }
           />
         )}
-
         <TouchableOpacity
           style={styles.addButton}
           onPress={() => navigation.navigate('EditNote')}
@@ -139,6 +185,11 @@ const styles = StyleSheet.create({
   headerIcon: {
     fontSize: 25,
     color: '#333',
+  },
+  logoutText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#E95464',
   },
   headerTitle: {
     fontSize: 17,
@@ -182,4 +233,12 @@ const styles = StyleSheet.create({
     color: '#FFF',
     lineHeight: 42,
   },
+  upcomingBox: {
+    backgroundColor: '#FFF3B9',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  upcomingTitle: { fontWeight: '700', color: '#34445A', marginBottom: 6 },
+  upcomingItem: { color: '#555', paddingVertical: 3 },
 });

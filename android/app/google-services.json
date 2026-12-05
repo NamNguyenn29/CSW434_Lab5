@@ -12,7 +12,20 @@
           "package_name": "com.lab4"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "587558046989-orjn4hdjr3qbanjoemjttrlvssfmukcm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lab4",
+            "certificate_hash": "39f5e61882e4286eaaffb52e1761e49f42e495ec"
+          }
+        },
+        {
+          "client_id": "587558046989-ddcfrg5eitso01ooe018pebt99hc1mr6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDYa3kUaCZ8A6K1y9ZxF_9xRZgRmvk0j4w"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "587558046989-ddcfrg5eitso01ooe018pebt99hc1mr6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

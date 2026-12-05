@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { addNote, updateNote, deleteNote } from '../services/firestoreService';
 
 export default function EditNoteScreen({ route, navigation }) {
@@ -31,9 +32,14 @@ export default function EditNoteScreen({ route, navigation }) {
       setSaving(true);
 
       if (isEditing) {
-        await updateNote(note.id, title, content);
+        await updateNote(
+          note.id,
+          title,
+          content,
+          reminderChanged ? reminderTime : undefined, // chỉ đổi khi user có chỉnh
+        );
       } else {
-        await addNote(title, content);
+        await addNote(title, content, reminderTime);
       }
 
       navigation.goBack();
@@ -61,6 +67,43 @@ export default function EditNoteScreen({ route, navigation }) {
         },
       },
     ]);
+  };
+
+  const initialReminder = note?.reminderTime?.toDate?.() ?? null;
+  const [reminderTime, setReminderTime] = useState(initialReminder);
+  const [reminderChanged, setReminderChanged] = useState(false);
+
+  const pickReminder = () => {
+    const base = reminderTime || new Date(Date.now() + 5 * 60000);
+    DateTimePickerAndroid.open({
+      value: base,
+      mode: 'date',
+      minimumDate: new Date(),
+      onChange: (e, date) => {
+        if (e.type !== 'set' || !date) return;
+        DateTimePickerAndroid.open({
+          value: date,
+          mode: 'time',
+          is24Hour: true,
+          onChange: (e2, time) => {
+            if (e2.type !== 'set' || !time) return;
+            const d = new Date(date);
+            d.setHours(time.getHours(), time.getMinutes(), 0, 0);
+            if (d.getTime() <= Date.now()) {
+              Alert.alert('Invalid', 'Please choose a future time.');
+              return;
+            }
+            setReminderTime(d);
+            setReminderChanged(true);
+          },
+        });
+      },
+    });
+  };
+
+  const clearReminder = () => {
+    setReminderTime(null);
+    setReminderChanged(true);
   };
 
   return (
@@ -101,7 +144,18 @@ export default function EditNoteScreen({ route, navigation }) {
             textAlignVertical="top"
           />
         </View>
-
+        <View style={styles.reminderRow}>
+          <TouchableOpacity onPress={pickReminder}>
+            <Text style={styles.reminderText}>
+              ⏰ {reminderTime ? reminderTime.toLocaleString() : 'Set reminder'}
+            </Text>
+          </TouchableOpacity>
+          {reminderTime && (
+            <TouchableOpacity onPress={clearReminder}>
+              <Text style={styles.reminderClear}>✕ Remove</Text>
+            </TouchableOpacity>
+          )}
+        </View>
         <View style={styles.toolbar}>
           <Text style={styles.tool}>B</Text>
           <Text style={[styles.tool, { fontStyle: 'italic' }]}>I</Text>
@@ -187,4 +241,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
   },
+  reminderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 25,
+    paddingVertical: 10,
+  },
+  reminderText: { fontSize: 15, color: '#34445A', fontWeight: '600' },
+  reminderClear: { fontSize: 14, color: '#E95464' },
 });
